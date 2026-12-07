@@ -1,1 +1,49 @@
+name: Build Blazify Capsule
 
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-capsule.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build foss debug APK with Spotify package name
+        env:
+          BLAZIFY_APPLICATION_ID: com.spotify.music
+          BLAZIFY_APP_NAME: Blazify
+        run: ./gradlew assembleFossDebug --stacktrace
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/foss/debug/*.apk out/Blazify-capsule.apk
+          ls -lh out/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blazify-capsule
+          path: out/Blazify-capsule.apk
+
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete capsule-build --yes --cleanup-tag || true
+          gh release create capsule-build out/Blazify-capsule.apk \
+            --title "Blazify Capsule build" \
+            --notes "Blazify with com.spotify.music package name for OnePlus Fluid Cloud."
